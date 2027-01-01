@@ -1,0 +1,4 @@
+# Site build output; commit sources only
+/dist/
+
+node_modules/

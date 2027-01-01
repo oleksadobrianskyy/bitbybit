@@ -1,0 +1,362 @@
+/* Зошит у клітинку з рукописним письмом (урок «Двійкове кодування»).
+   Сітка в клітинку, рукописні гліфи й такти пера. */
+:root {
+  --cell: 28px;
+  --grid: #c4d8ef;
+  --graphite: #2f3550;
+  --paper: #fbfdff;
+  --nb-digit: #d9840b;
+  --nb-base: #0b93b5;
+  --nb-exp: #3c9a24;
+}
+
+.tool-shell {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .tool-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.tool-shell .cfg {
+  padding: 16px;
+}
+.cfg h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+.cfg h3:not(:first-child) {
+  margin-top: 18px;
+}
+.cfg .modes {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.cfg .mode {
+  padding: 9px 12px;
+}
+.cfg .mode b {
+  font-size: 15px;
+}
+.cfg .mode span {
+  font-size: 13px;
+}
+.cfg .segmented {
+  display: flex;
+  margin-bottom: 10px;
+}
+.cfg .segmented button {
+  flex: 1;
+  font-size: 14px;
+  padding: 6px 8px;
+}
+.cfg .own {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+}
+.cfg .own input {
+  width: 100%;
+}
+.cfg .own label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.cfg .own .msg {
+  margin: 0;
+  font-size: 14px;
+}
+.cfg .statement {
+  display: block;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px 0;
+}
+.cfg .statement sub {
+  font-size: 13px;
+  color: var(--nb-base);
+}
+.btn.wide {
+  width: 100%;
+  justify-content: center;
+}
+.btn.gray {
+  background: #eceef5;
+  border-color: #eceef5;
+  color: var(--ink);
+}
+.btn.sm {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.helper {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 14px 0 0;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+}
+.stage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+.step-count {
+  font-size: 14px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.calc {
+  display: flex;
+  overflow: auto;
+}
+.paper {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  border: 1px solid #d3e2f4;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgb(60 90 140 / 0.08);
+}
+.paper.sheet {
+  flex: 1;
+  padding: var(--cell);
+  min-height: calc(var(--cell) * 9);
+  overflow: auto;
+}
+.explain {
+  background: var(--accent-soft);
+  color: var(--accent-d);
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 16px;
+  font-weight: 500;
+  margin-top: 14px;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+}
+.explain.done {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.step-nav {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  justify-content: center;
+  align-items: center;
+}
+.step-nav .muted {
+  margin-right: auto;
+}
+.stage > .msg,
+.stage form + .msg {
+  margin-top: 12px;
+}
+
+/* рядки зошита: кожен знак у своїй клітинці */
+.nb {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: max-content;
+}
+.nb-row {
+  display: flex;
+  height: var(--cell);
+}
+.nb-row.gap {
+  margin-top: var(--cell);
+}
+.term,
+.group {
+  display: inline-flex;
+}
+.c {
+  width: var(--cell);
+  height: var(--cell);
+  flex: none;
+  display: grid;
+  place-items: center;
+  position: relative;
+  font-family: var(--mono);
+  font-size: calc(var(--cell) * 0.72);
+  color: var(--graphite);
+}
+.c.digit {
+  color: var(--nb-digit);
+}
+.c.two {
+  color: var(--nb-base);
+}
+.c.op {
+  color: var(--graphite);
+}
+/* основа системи числення: дрібно, внизу клітинки */
+.c.base {
+  font-size: calc(var(--cell) * 0.44);
+  color: var(--nb-base);
+  place-items: end start;
+  padding: 0 0 1px 1px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+.c.base.res {
+  color: var(--good);
+}
+/* номер розряду: дрібно, над цифрою */
+.c.idx {
+  font-size: calc(var(--cell) * 0.47);
+  color: var(--nb-exp);
+  place-items: end center;
+  padding-bottom: 1px;
+}
+/* показник степеня: дрібно, у правому верхньому куті клітинки з двійкою */
+.exp {
+  position: absolute;
+  left: 72%;
+  top: -3px;
+  display: inline-flex;
+  font-size: calc(var(--cell) * 0.47);
+  color: var(--nb-exp);
+  line-height: 1;
+}
+.group.res .c {
+  color: var(--good);
+  font-weight: 700;
+}
+.group.res .hwg path {
+  stroke-width: 9;
+}
+
+.hwg {
+  height: 1.02em;
+  width: 0.6em;
+  display: inline-block;
+  vertical-align: -0.19em;
+  overflow: visible;
+}
+.hwg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes hwdraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hwg path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* поля вводу в зошиті («Самостійно») */
+.nb-in {
+  height: calc(var(--cell) - 4px);
+  margin: 2px 0;
+  padding: 0;
+  border: 1.5px dashed var(--accent);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.85);
+  font: 600 17px var(--mono);
+  color: var(--graphite);
+  text-align: center;
+}
+.nb-in:focus {
+  outline: 2px solid var(--accent);
+  border-style: solid;
+}
+.nb-in.wrong {
+  border: 1.5px solid var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.c.idx .nb-in,
+.c.expin .nb-in {
+  font-size: 13px;
+}
+.c.expin {
+  place-items: start center;
+}
+.c.expin .nb-in {
+  height: 18px;
+  width: calc(var(--cell) - 4px) !important;
+  margin: -4px 0 0 -8px;
+}
+
+/* вибір числа з помилкою («Знайди помилку») */
+.pick {
+  display: inline-flex;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.pick.small {
+  padding: 0 2px;
+}
+.pick:hover:not(:disabled) {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.pick:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.pick.missed {
+  opacity: 0.5;
+  text-decoration: line-through;
+  text-decoration-color: var(--bad);
+  box-shadow: inset 0 -2px 0 var(--bad);
+}
+.pick.fixed {
+  background: var(--good-soft);
+  box-shadow: 0 0 0 2px var(--good);
+  color: var(--good);
+  animation: pickfix 0.5s ease;
+}
+.pick:disabled {
+  cursor: default;
+}
+@keyframes pickfix {
+  0% {
+    transform: scale(0.6);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.g {
+  display: inline-flex;
+}
+.c.dot .hwg path {
+  stroke-width: 16;
+}
