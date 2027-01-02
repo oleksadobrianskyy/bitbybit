@@ -1,10 +1,12 @@
 /**
  * Step-by-step conversion of a binary number to decimal, written the way it is written in a school notebook:
- * 101101₂ = 1·2⁵ + 0·2⁴ + 1·2³ + 1·2² + 0·2¹ + 1·2⁰ = 32 + 0 + 8 + 4 + 0 + 1 = 45₁₀
+ * 101101₂ = 1·2⁵ + 0·2⁴ + 1·2³ + 1·2² + 0·2¹ + 1·2⁰
+ *         = 1·32 + 0·16 + 1·8 + 1·4 + 0·2 + 1·1
+ *         = 32 + 0 + 8 + 4 + 0 + 1 = 45₁₀
  */
 
 /** What the student writes at each step after the number itself. */
-export type Part = 'positions' | 'exponents' | 'products' | 'sum';
+export type Part = 'positions' | 'exponents' | 'powers' | 'products' | 'sum';
 
 export interface Step {
   title: string;
@@ -21,6 +23,8 @@ export interface Solution {
   positions: number[];
   /** Power of two written in the expanded form (equals the position in a correct solution). */
   exponents: number[];
+  /** Value of the power of two in every term. */
+  powers: number[];
   products: number[];
   sum: number;
 }
@@ -41,12 +45,17 @@ export const steps: Step[] = [
   {
     title: 'Записуємо розгорнуту форму',
     part: 'exponents',
-    hint: 'Показник степеня двійки дорівнює номеру розряду цієї цифри.',
+    hint: 'Цифри переписуй з числа по черзі, а показник степеня двійки дорівнює номеру розряду цієї цифри.',
+  },
+  {
+    title: 'Обчислюємо степені двійки',
+    part: 'powers',
+    hint: 'Обчисли 2 у вказаному степені: 2⁰ = 1, 2¹ = 2, 2² = 4, 2³ = 8, і кожен наступний степінь удвічі більший.',
   },
   {
     title: 'Обчислюємо доданки',
     part: 'products',
-    hint: 'Якщо цифра 1, доданок дорівнює 2 у степені номера розряду. Якщо цифра 0, доданок дорівнює 0.',
+    hint: 'Помнож цифру на число після неї: 1 · 8 = 8, а 0 · 8 = 0.',
   },
   {
     title: 'Додаємо',
@@ -58,12 +67,14 @@ export const steps: Step[] = [
 export function buildSolution(binary: string): Solution {
   const digits = [...binary].map(Number);
   const positions = digits.map((_, index) => digits.length - 1 - index);
-  const products = digits.map((digit, index) => digit * 2 ** positions[index]);
+  const powers = positions.map((position) => 2 ** position);
+  const products = digits.map((digit, index) => digit * powers[index]);
   return {
     binary,
     digits,
     positions,
     exponents: [...positions],
+    powers,
     products,
     sum: products.reduce((total, value) => total + value, 0),
   };
@@ -111,7 +122,11 @@ export function makeMistake(solution: Solution): Mistake {
   const any = () => Math.floor(Math.random() * count);
   const shift = (value: number) =>
     value === 0 || Math.random() < 0.5 ? value + 1 : value - 1;
-  switch (Math.floor(Math.random() * 4)) {
+  const ones = solution.digits.flatMap((d, i) => (d ? [i] : []));
+  let kind = Math.floor(Math.random() * 5);
+  /* a wrong power matters only for the digit 1 */
+  if (kind === 1 && !ones.length) kind = 0;
+  switch (kind) {
     case 0: {
       const index = any();
       return {
@@ -120,12 +135,19 @@ export function makeMistake(solution: Solution): Mistake {
       };
     }
     case 1: {
-      /* a wrong power matters only for the digit 1 */
-      const ones = solution.digits.flatMap((d, i) => (d ? [i] : []));
       const index = ones[Math.floor(Math.random() * ones.length)];
       return {
         target: { part: 'exponents', index },
         value: shift(solution.exponents[index]),
+      };
+    }
+    case 4: {
+      /* 2ᵏ worked out as 2·k, or one power too far */
+      const index = any();
+      const k = solution.exponents[index];
+      return {
+        target: { part: 'powers', index },
+        value: k >= 3 ? 2 * k : 2 ** (k + 1),
       };
     }
     case 2: {
@@ -161,14 +183,17 @@ export function withMistake(solution: Solution, mistake: Mistake): Solution {
   const exponents = positions.map((value, index) =>
     at('exponents', index) ? mistake.value : value,
   );
+  const powers = exponents.map((value, index) =>
+    at('powers', index) ? mistake.value : 2 ** value,
+  );
   const products = solution.digits.map((digit, index) =>
-    at('products', index) ? mistake.value : digit * 2 ** exponents[index],
+    at('products', index) ? mistake.value : digit * powers[index],
   );
   const sum =
     target.part === 'sum'
       ? mistake.value
       : products.reduce((total, value) => total + value, 0);
-  return { ...solution, positions, exponents, products, sum };
+  return { ...solution, positions, exponents, powers, products, sum };
 }
 
 const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -177,7 +202,7 @@ export const sup = (value: number) =>
 
 /** Explanation under the notebook for the «Показати» mode. */
 export function explain(solution: Solution, step: number): string {
-  const { binary, digits, positions, products, sum } = solution;
+  const { binary, positions, products, sum } = solution;
   switch (step) {
     case 0:
       return `Записуємо число ${binary}₂. Переведемо його в десяткову систему числення.`;
@@ -187,12 +212,12 @@ export function explain(solution: Solution, step: number): string {
       return 'Записуємо розгорнуту форму: кожну цифру множимо на 2 у степені номера її розряду.';
     case 3:
       return (
-        'Обчислюємо доданки: ' +
-        digits
-          .map((d, i) => `${d}·2${sup(positions[i])} = ${products[i]}`)
-          .join(', ') +
+        'Обчислюємо степені двійки: ' +
+        positions.map((k) => `2${sup(k)} = ${2 ** k}`).join(', ') +
         '.'
       );
+    case 4:
+      return 'Множимо кожну цифру на степінь двійки: цифра 1 залишає число, а цифра 0 дає 0.';
     default:
       return `Додаємо доданки: ${products.join(' + ')} = ${sum}. Відповідь: ${binary}₂ = ${sum}₁₀.`;
   }
@@ -207,7 +232,9 @@ export function explainMistake(solution: Solution, mistake: Mistake): string {
   const k = solution.positions[i];
   if (target.part === 'positions')
     return `Помилка в номері розряду: ця цифра стоїть у розряді ${k}, а не ${mistake.value}.`;
+  if (target.part === 'powers')
+    return `Помилка в степені двійки: 2${sup(solution.exponents[i])} = ${solution.powers[i]}, а не ${mistake.value}.`;
   if (target.part === 'exponents')
     return `Помилка в показнику степеня: цифра розряду ${k} множиться на 2${sup(k)}, а не на 2${sup(mistake.value)}.`;
-  return `Помилка в доданку: ${solution.digits[i]}·2${sup(k)} = ${solution.products[i]}, а не ${mistake.value}.`;
+  return `Помилка в доданку: ${solution.digits[i]}·${solution.powers[i]} = ${solution.products[i]}, а не ${mistake.value}.`;
 }

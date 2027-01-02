@@ -6,7 +6,7 @@ import {
   useTaskPoints,
 } from '../../app/profile';
 import { Sheet } from './Sheet';
-import { DEMO_DEFAULT, findTasks, selfTasks } from './tasks';
+import { DEMO_DEFAULT, FIND_COUNT, SELF_COUNT, newTasks, tasks } from './tasks';
 import {
   buildSolution,
   checkStatement,
@@ -34,8 +34,10 @@ export function binaryPage(path: string[]): BinaryPage | null {
   if (kind === 'show') return { mode: 'DEMO' };
   if (kind === 'self' && number === 'own')
     return { mode: 'SELF_STUDY', task: null };
-  if (kind === 'self' && selfTasks[task]) return { mode: 'SELF_STUDY', task };
-  if (kind === 'find' && findTasks[task]) return { mode: 'FIND_ERROR', task };
+  if (kind === 'self' && task >= 0 && task < SELF_COUNT)
+    return { mode: 'SELF_STUDY', task };
+  if (kind === 'find' && task >= 0 && task < FIND_COUNT)
+    return { mode: 'FIND_ERROR', task };
   return null;
 }
 
@@ -44,8 +46,8 @@ export function binaryPageTitle(page: BinaryPage): string {
   if (page.mode === 'SELF_STUDY')
     return page.task === null
       ? 'Власна умова'
-      : `Переведи ${selfTasks[page.task]}₂ у десяткову систему`;
-  return `Знайди помилку: ${findTasks[page.task].binary}₂`;
+      : `Переведи ${tasks().self[page.task]}₂ у десяткову систему`;
+  return `Знайди помилку: ${tasks().find[page.task].binary}₂`;
 }
 
 /** The topic page: tasks and the free tool, grouped by mode. */
@@ -56,6 +58,7 @@ export function BinaryTopic({
   lessonId: string;
   href(path: string): string;
 }) {
+  const [current] = useState(newTasks);
   return (
     <div className="topic-sections">
       <section>
@@ -78,9 +81,9 @@ export function BinaryTopic({
       <section>
         <h2>✍️ Самостійно</h2>
         <div className="tiles">
-          {selfTasks.map((binary, i) => (
+          {current.self.map((binary, i) => (
             <TaskCard
-              key={binary}
+              key={i}
               lessonId={lessonId}
               task={`self-${i}`}
               href={href(`self/${i}`)}
@@ -96,9 +99,9 @@ export function BinaryTopic({
           ))}
           <TaskCard
             lessonId={lessonId}
-            task="self-own"
+            task={null}
             href={href('self/own')}
-            title="Власна умова"
+            title="Власна умова (спробувати інструменти вільно)"
             text="Введи своє двійкове число й переведи його сам"
             action="▶ Розв’язати крок за кроком"
             icon="✏️"
@@ -108,9 +111,9 @@ export function BinaryTopic({
       <section>
         <h2>🔍 Знайди помилку</h2>
         <div className="tiles">
-          {findTasks.map(({ binary }, i) => (
+          {current.find.map(({ binary }, i) => (
             <TaskCard
-              key={binary}
+              key={i}
               lessonId={lessonId}
               task={`find-${i}`}
               href={href(`find/${i}`)}
@@ -140,21 +143,22 @@ function TaskCard({
   icon = '🔢',
 }: {
   lessonId: string;
-  task: string;
+  /** null for a card that gives no points */
+  task: string | null;
   href: string;
   title: React.ReactNode;
   text: string;
   action: string;
   icon?: string;
 }) {
-  const points = useTaskPoints(lessonId, task);
+  const points = useTaskPoints(lessonId, task ?? '');
   return (
     <a className="tile tone-7-9" href={href}>
       <span className="tile-row">
         <span className="tile-icon" aria-hidden="true">
           {icon}
         </span>
-        {points ? (
+        {task === null ? null : points ? (
           <span className="pill done">
             виконано · {points} {pointsWord(points)}
           </span>
@@ -173,9 +177,13 @@ function TaskCard({
 export function BinaryTool({
   lessonId,
   page,
+  href,
+  topicHref,
 }: {
   lessonId: string;
   page: BinaryPage;
+  href(path: string): string;
+  topicHref: string;
 }) {
   const [draft, setDraft] = useState(DEMO_DEFAULT);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -185,8 +193,8 @@ export function BinaryTool({
     own
       ? null
       : page.mode === 'SELF_STUDY'
-        ? selfTasks[page.task!]
-        : findTasks[page.task!].binary,
+        ? tasks().self[page.task!]
+        : tasks().find[page.task!].binary,
   );
   const [step, setStep] = useState(page.mode === 'SELF_STUDY' ? 1 : 0);
   const [mistakes, setMistakes] = useState(0);
@@ -198,12 +206,16 @@ export function BinaryTool({
     () => (statement ? buildSolution(statement) : null),
     [statement],
   );
-  const taskKey =
-    page.mode === 'SELF_STUDY'
-      ? `self-${page.task ?? 'own'}`
+  /* «Самостійно» tasks give up to 3 points, «Знайди помилку» up to 2; the own number and «Показати» give none */
+  const scoring =
+    page.mode === 'SELF_STUDY' && page.task !== null
+      ? { key: `self-${page.task}`, max: 3 }
       : page.mode === 'FIND_ERROR'
-        ? `find-${page.task}`
+        ? { key: `find-${page.task}`, max: 2 }
         : null;
+  const [finished, setFinished] = useState(false);
+  const mistake =
+    page.mode === 'FIND_ERROR' ? tasks().find[page.task].mistake : null;
 
   const show = () => {
     const error = checkStatement(draft);
@@ -213,12 +225,14 @@ export function BinaryTool({
     setStep(page.mode === 'SELF_STUDY' ? 1 : 0);
     setMistakes(0);
     setResult(null);
+    setFinished(false);
   };
 
   const finish = () => {
-    if (!taskKey) return;
-    const points = pointsFor(mistakes);
-    setResult({ points, added: awardTask(lessonId, taskKey, points) });
+    setFinished(true);
+    if (!scoring) return;
+    const points = pointsFor(mistakes, scoring.max);
+    setResult({ points, added: awardTask(lessonId, scoring.key, points) });
   };
 
   return (
@@ -291,8 +305,9 @@ export function BinaryTool({
         )}
         {solution && page.mode === 'FIND_ERROR' && (
           <FindError
+            key={statement}
             solution={solution}
-            mistake={findTasks[page.task!].mistake}
+            mistake={mistake!}
             mistakes={mistakes}
             addMistake={() => setMistakes((count) => count + 1)}
             onFinish={finish}
@@ -306,6 +321,19 @@ export function BinaryTool({
                 ? `Результат кращий, ніж минулого разу: +${result.added} ${pointsWord(result.added)}.`
                 : 'Бали за це завдання вже зараховано раніше.'}
           </p>
+        )}
+        {finished && page.mode === 'SELF_STUDY' && (
+          <div className="step-nav">
+            {page.task !== null && page.task < SELF_COUNT - 1 ? (
+              <a className="btn" href={href(`self/${page.task + 1}`)}>
+                Наступне завдання →
+              </a>
+            ) : (
+              <a className="btn" href={topicHref}>
+                Повернутися до завдань
+              </a>
+            )}
+          </div>
         )}
       </section>
     </div>
@@ -390,8 +418,13 @@ function Demo({
   );
 }
 
+/** In the expanded form the student writes the digit (index < n) and the exponent (index ≥ n) of every term. */
 function expected(solution: Solution, part: Part, index: number) {
-  return part === 'sum' ? solution.sum : solution[part][index];
+  const n = solution.digits.length;
+  if (part === 'sum') return solution.sum;
+  if (part === 'exponents')
+    return index < n ? solution.digits[index] : solution.exponents[index - n];
+  return solution[part][index];
 }
 
 function SelfStudy({
@@ -414,7 +447,8 @@ function SelfStudy({
   const [wrong, setWrong] = useState<number[]>([]);
   const done = step >= steps.length;
   const part = done ? null : steps[step].part!;
-  const fields = part === 'sum' ? 1 : solution.digits.length;
+  const n = solution.digits.length;
+  const fields = part === 'sum' ? 1 : part === 'exponents' ? 2 * n : n;
 
   const check = () => {
     if (!part) return;
@@ -440,7 +474,9 @@ function SelfStudy({
           : 'Відповідь неправильна. ') + steps[step].hint
       : {
           positions: 'Впиши номер розряду над кожною цифрою.',
-          exponents: 'Впиши показник степеня двійки для кожної цифри.',
+          exponents:
+            'Запиши розгорнуту форму: перед кожною двійкою цифру числа, а в показнику номер її розряду.',
+          powers: 'Обчисли кожен степінь двійки й запиши число після цифри.',
           products: 'Обчисли кожен доданок.',
           sum: 'Додай доданки й запиши відповідь.',
         }[part];

@@ -89,9 +89,9 @@ export function useTotalPoints(lessonIds?: string[]): number {
     .reduce((total, [, points]) => total + points, 0);
 }
 
-/** Points for finishing a task: fewer mistakes give more points, at least one. */
-export function pointsFor(mistakes: number): number {
-  return Math.max(1, 3 - mistakes);
+/** Points for finishing a task worth `max` points: every mistake takes one point, at least one is left. */
+export function pointsFor(mistakes: number, max = 3): number {
+  return Math.max(1, max - mistakes);
 }
 
 export function pointsWord(points: number): string {

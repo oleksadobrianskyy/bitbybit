@@ -185,7 +185,13 @@ function LessonPage({ lesson, path }: { lesson: Lesson; path: string[] }) {
         <div className="lesson-head">
           <h1>{binaryPageTitle(page)}</h1>
         </div>
-        <BinaryTool key={path.join('/')} lessonId={lesson.id} page={page} />
+        <BinaryTool
+          key={path.join('/')}
+          lessonId={lesson.id}
+          page={page}
+          href={(sub) => `${lessonHref(lesson.id)}/${sub}`}
+          topicHref={lessonHref(lesson.id)}
+        />
       </>
     );
   return (

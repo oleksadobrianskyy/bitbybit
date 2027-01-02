@@ -373,3 +373,11 @@
 .c.dot .hwg path {
   stroke-width: 16;
 }
+.group.two .c {
+  color: var(--nb-base);
+}
+a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}

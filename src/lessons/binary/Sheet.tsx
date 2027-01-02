@@ -3,7 +3,13 @@ import { Glyph, HW_STEP } from './handwriting';
 import { sameTarget, type Part, type Solution, type Target } from './solution';
 
 /** Rows of the notebook; a row is shown when the step that writes it has been reached. */
-const ROW = { positions: 1, exponents: 2, products: 3, sum: 4 } as const;
+const ROW = {
+  positions: 1,
+  exponents: 2,
+  powers: 3,
+  products: 4,
+  sum: 5,
+} as const;
 const FLY = 0.42;
 
 export interface SheetInputs {
@@ -22,7 +28,7 @@ export interface SheetPicks {
 
 interface SheetProps {
   solution: Solution;
-  /** Last written row: 0 is the number, 4 is the sum. */
+  /** Last written row: 0 is the number, 5 is the sum. */
   shown: number;
   /** Row written with the pen in this render, or null when everything is already written. */
   writing: number | null;
@@ -43,6 +49,9 @@ function plan(solution: Solution, row: number | null) {
     dot: Array<number | null>(n).fill(null),
     two: Array<number | null>(n).fill(null),
     expFly: Array<number | null>(n).fill(null),
+    powerDigitFly: Array<number | null>(n).fill(null),
+    powerDot: Array<number | null>(n).fill(null),
+    powerFly: Array<number | null>(n).fill(null),
     productFly: Array<number | null>(n).fill(null),
     sum: null as number | null,
     sumBase: null as number | null,
@@ -77,9 +86,17 @@ function plan(solution: Solution, row: number | null) {
     t.eq = tick();
     for (let i = 0; i < n; i++) {
       if (i) t.plus[i] = tick();
-      t.productFly[i] = fly();
+      t.powerDigitFly[i] = fly();
+      t.powerDot[i] = tick();
+      t.powerFly[i] = fly();
     }
   } else if (row === 4) {
+    t.eq = tick();
+    for (let i = 0; i < n; i++) {
+      if (i) t.plus[i] = tick();
+      t.productFly[i] = fly();
+    }
+  } else if (row === 5) {
     t.eq = tick();
     t.sum = tick(String(solution.sum).length);
     t.sumBase = tick();
@@ -167,8 +184,14 @@ function columns(solution: Solution): number {
     (total, value) => total + Math.max(2, String(value).length),
     0,
   );
-  const second = n + 2 + 1 + products + (n - 1) + 1 + 4;
-  return Math.max(first, second) + 3;
+  const indent = Math.min(n + 2, 10);
+  const powers = solution.powers.reduce(
+    (total, value) => total + 2 + Math.max(2, String(value).length),
+    0,
+  );
+  const second = indent + 1 + powers + (n - 1);
+  const third = indent + 1 + products + (n - 1) + 1 + 4;
+  return Math.max(first, second, third) + 3;
 }
 
 /** Makes the cells smaller for long numbers, so the whole solution fits on the sheet. */
@@ -232,6 +255,7 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
   };
 
   const productWidth = Math.max(2, String(2 ** (n - 1)).length);
+  const powerWidth = productWidth;
   const visible = (part: Part) => shown >= ROW[part] || inputs?.part === part;
 
   /* the second line starts under the first «=»; long lines wrap between terms */
@@ -294,17 +318,20 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
                         <Glyph ch="+" at={writing === 2 ? t.plus[i] : null} />
                       </span>
                     )}
-                    <span
-                      className="c digit"
-                      data-fly={writing === 2 ? `d${i}` : undefined}
-                      data-delay={t.digitFly[i] ?? undefined}
-                    >
-                      <Glyph ch={String(digit)} />
-                    </span>
+                    {input('exponents', i, 1) ?? (
+                      <span
+                        className="c digit"
+                        data-src={`e${i}`}
+                        data-fly={writing === 2 ? `d${i}` : undefined}
+                        data-delay={t.digitFly[i] ?? undefined}
+                      >
+                        <Glyph ch={String(digit)} />
+                      </span>
+                    )}
                     <span className="c op dot">
                       <Glyph ch="·" at={t.dot[i]} />
                     </span>
-                    <span className="c two">
+                    <span className="c two" data-src={`w${i}`}>
                       <Glyph ch="2" at={t.two[i]} />
                       {inputs?.part !== 'exponents' && (
                         <span
@@ -322,7 +349,7 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
                     </span>
                     {inputs?.part === 'exponents' && (
                       <span className="c expin">
-                        {input('exponents', i, 1)}
+                        {input('exponents', n + i, 1)}
                       </span>
                     )}
                   </span>
@@ -331,24 +358,65 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
             )}
           </div>
 
-          {/* доданки і сума */}
-          {visible('products') && (
+          {/* степені двійки */}
+          {visible('powers') && (
             <div className="nb-row gap">
               {blank(indent)}
               <span className="c op">
                 <Glyph ch="=" at={writing === 3 ? t.eq : null} />
               </span>
-              {solution.digits.map((_, i) => (
-                <span className="term" key={i}>
+              {solution.digits.map((digit, i) => (
+                <span className="term" key={i} data-src={`q${i}`}>
                   {i > 0 && (
                     <span className="c op">
                       <Glyph ch="+" at={writing === 3 ? t.plus[i] : null} />
                     </span>
                   )}
+                  <span
+                    className="c digit"
+                    data-fly={writing === 3 ? `e${i}` : undefined}
+                    data-delay={t.powerDigitFly[i] ?? undefined}
+                  >
+                    <Glyph ch={String(digit)} />
+                  </span>
+                  <span className="c op dot">
+                    <Glyph ch="·" at={t.powerDot[i]} />
+                  </span>
+                  {input('powers', i, powerWidth) ?? (
+                    <span
+                      className="group two"
+                      data-fly={writing === 3 ? `w${i}` : undefined}
+                      data-delay={t.powerFly[i] ?? undefined}
+                    >
+                      {pick(
+                        { part: 'powers', index: i },
+                        <Cells text={solution.powers[i]} />,
+                      )}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* доданки і сума */}
+          {visible('products') && (
+            <div className="nb-row gap">
+              {blank(indent)}
+              <span className="c op">
+                <Glyph ch="=" at={writing === 4 ? t.eq : null} />
+              </span>
+              {solution.digits.map((_, i) => (
+                <span className="term" key={i}>
+                  {i > 0 && (
+                    <span className="c op">
+                      <Glyph ch="+" at={writing === 4 ? t.plus[i] : null} />
+                    </span>
+                  )}
                   {input('products', i, productWidth) ?? (
                     <span
                       className="group"
-                      data-fly={writing === 3 ? `t${i}` : undefined}
+                      data-fly={writing === 4 ? `q${i}` : undefined}
                       data-delay={t.productFly[i] ?? undefined}
                     >
                       {pick(
@@ -362,7 +430,7 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
               {visible('sum') && (
                 <>
                   <span className="c op">
-                    <Glyph ch="=" at={writing === 4 ? t.eq : null} />
+                    <Glyph ch="=" at={writing === 5 ? t.eq : null} />
                   </span>
                   {input('sum', 0, Math.max(3, String(2 ** n - 1).length)) ?? (
                     <>

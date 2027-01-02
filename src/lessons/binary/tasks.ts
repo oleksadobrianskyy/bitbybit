@@ -1,30 +1,55 @@
-import type { Mistake } from './solution';
+import { buildSolution, makeMistake, type Mistake } from './solution';
 
-/** Numbers for the «Самостійно» tasks. */
-export const selfTasks = ['1011', '11010', '101101'];
+/** Lengths of the numbers in the «Самостійно» tasks: from easy to harder. */
+const SELF_LENGTHS = [4, 5, 6];
+/** Lengths of the numbers in the «Знайди помилку» tasks. */
+const FIND_LENGTHS = [5, 6];
 
-/** Solutions with one mistake for the «Знайди помилку» tasks. */
-export const findTasks: { binary: string; mistake: Mistake }[] = [
-  {
-    /* номер розряду: 1101₂, розряд першої цифри записано як 4 */
-    binary: '1101',
-    mistake: { target: { part: 'positions', index: 0 }, value: 4 },
-  },
-  {
-    /* показник степеня: 1·2¹ записано як 1·2² */
-    binary: '10011',
-    mistake: { target: { part: 'exponents', index: 3 }, value: 2 },
-  },
-  {
-    /* доданок: 1·2³ записано як 0 */
-    binary: '11010',
-    mistake: { target: { part: 'products', index: 1 }, value: 0 },
-  },
-  {
-    /* сума: 32 + 0 + 8 + 0 + 2 + 1 записано як 47 */
-    binary: '101011',
-    mistake: { target: { part: 'sum' }, value: 47 },
-  },
-];
+export interface BinaryTasks {
+  self: string[];
+  find: { binary: string; mistake: Mistake }[];
+}
+
+function randomBinary(length: number, taken: Set<string>): string {
+  for (;;) {
+    let binary = '1';
+    for (let i = 1; i < length; i++) binary += Math.random() < 0.5 ? '0' : '1';
+    /* a number of only ones or only one 1 teaches little */
+    const ones = [...binary].filter((d) => d === '1').length;
+    if (ones > 1 && ones < length && !taken.has(binary)) {
+      taken.add(binary);
+      return binary;
+    }
+  }
+}
+
+function generate(): BinaryTasks {
+  const taken = new Set<string>();
+  return {
+    self: SELF_LENGTHS.map((length) => randomBinary(length, taken)),
+    find: FIND_LENGTHS.map((length) => {
+      const binary = randomBinary(length, taken);
+      return { binary, mistake: makeMistake(buildSolution(binary)) };
+    }),
+  };
+}
+
+/*
+ * New numbers every time the topic page is opened or the site is reloaded,
+ * so that pupils sitting next to each other get different tasks.
+ */
+let current = generate();
+
+export function newTasks(): BinaryTasks {
+  current = generate();
+  return current;
+}
+
+export function tasks(): BinaryTasks {
+  return current;
+}
+
+export const SELF_COUNT = SELF_LENGTHS.length;
+export const FIND_COUNT = FIND_LENGTHS.length;
 
 export const DEMO_DEFAULT = '101101';
