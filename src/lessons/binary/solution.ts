@@ -116,14 +116,17 @@ export interface Mistake {
   value: number;
 }
 
-/** One typical mistake for the «Знайди помилку» mode. */
+/**
+ * One typical mistake for the «Знайди помилку» mode. The mistake is always made on one of the
+ * earlier steps and the final sum only follows from it, so the sum itself is never the wrong place.
+ */
 export function makeMistake(solution: Solution): Mistake {
   const count = solution.digits.length;
   const any = () => Math.floor(Math.random() * count);
   const shift = (value: number) =>
     value === 0 || Math.random() < 0.5 ? value + 1 : value - 1;
   const ones = solution.digits.flatMap((d, i) => (d ? [i] : []));
-  let kind = Math.floor(Math.random() * 5);
+  let kind = Math.floor(Math.random() * 4);
   /* a wrong power matters only for the digit 1 */
   if (kind === 1 && !ones.length) kind = 0;
   switch (kind) {
@@ -141,7 +144,7 @@ export function makeMistake(solution: Solution): Mistake {
         value: shift(solution.exponents[index]),
       };
     }
-    case 4: {
+    case 2: {
       /* 2ᵏ worked out as 2·k, or one power too far */
       const index = any();
       const k = solution.exponents[index];
@@ -150,23 +153,13 @@ export function makeMistake(solution: Solution): Mistake {
         value: k >= 3 ? 2 * k : 2 ** (k + 1),
       };
     }
-    case 2: {
+    default: {
       const index = any();
       const weight = 2 ** solution.positions[index];
       return {
         target: { part: 'products', index },
         /* 1·2ᵏ written as 0, or 0·2ᵏ written as 2ᵏ */
         value: solution.digits[index] ? 0 : weight,
-      };
-    }
-    default: {
-      const zero = solution.digits.indexOf(0);
-      return {
-        target: { part: 'sum' },
-        value:
-          zero >= 0
-            ? solution.sum + 2 ** solution.positions[zero]
-            : solution.sum - 1,
       };
     }
   }
