@@ -173,13 +173,26 @@
 
 /* рядки зошита: кожен знак у своїй клітинці */
 .nb {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
-  min-width: max-content;
 }
 .nb-row {
   display: flex;
+  flex-wrap: wrap;
+  min-height: var(--cell);
+  row-gap: var(--cell);
+}
+.nb-row > * {
   height: var(--cell);
+}
+.stage > .empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--ink-2);
+  font-size: 16px;
 }
 .nb-row.gap {
   margin-top: var(--cell);

@@ -144,22 +144,17 @@ function Cells({
   at?: number | null;
   bare?: boolean;
 }) {
+  const glyphs = [...String(text)].map((ch, i) => (
+    <Glyph key={i} ch={ch} at={at == null ? null : at + i * HW_STEP} />
+  ));
+  if (bare) return <span className="g">{glyphs}</span>;
   return (
     <>
-      {[...String(text)].map((ch, i) => {
-        const glyph = (
-          <Glyph ch={ch} at={at == null ? null : at + i * HW_STEP} />
-        );
-        return bare ? (
-          <span className="g" key={i}>
-            {glyph}
-          </span>
-        ) : (
-          <span className="c" key={i}>
-            {glyph}
-          </span>
-        );
-      })}
+      {glyphs.map((glyph, i) => (
+        <span className="c" key={i}>
+          {glyph}
+        </span>
+      ))}
     </>
   );
 }
@@ -186,7 +181,7 @@ function useCellSize(
     const box = calc.current;
     if (!box) return;
     const fit = () =>
-      setCell(Math.max(18, Math.min(28, Math.floor(box.clientWidth / cols))));
+      setCell(Math.max(22, Math.min(28, Math.floor(box.clientWidth / cols))));
     fit();
     const observer = window.ResizeObserver ? new ResizeObserver(fit) : null;
     observer?.observe(box);
@@ -239,8 +234,8 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
   const productWidth = Math.max(2, String(2 ** (n - 1)).length);
   const visible = (part: Part) => shown >= ROW[part] || inputs?.part === part;
 
-  /* the second line starts under the first «=» */
-  const indent = n + 2;
+  /* the second line starts under the first «=»; long lines wrap between terms */
+  const indent = Math.min(n + 2, 10);
   const blank = (count: number) =>
     Array.from({ length: count }, (_, i) => (
       <span className="c" key={`b${i}`} />
@@ -369,7 +364,7 @@ export function Sheet({ solution, shown, writing, inputs, picks }: SheetProps) {
                   <span className="c op">
                     <Glyph ch="=" at={writing === 4 ? t.eq : null} />
                   </span>
-                  {input('sum', 0, 3) ?? (
+                  {input('sum', 0, Math.max(3, String(2 ** n - 1).length)) ?? (
                     <>
                       <span className="group res">
                         {pick(

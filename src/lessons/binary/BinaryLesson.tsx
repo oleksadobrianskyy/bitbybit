@@ -180,9 +180,10 @@ export function BinaryTool({
   const [draft, setDraft] = useState(DEMO_DEFAULT);
   const [draftError, setDraftError] = useState<string | null>(null);
   const own = page.mode === 'DEMO' || page.task === null;
-  const [statement, setStatement] = useState(
+  /* with an own number nothing is solved until the student presses the button */
+  const [statement, setStatement] = useState<string | null>(
     own
-      ? DEMO_DEFAULT
+      ? null
       : page.mode === 'SELF_STUDY'
         ? selfTasks[page.task!]
         : findTasks[page.task!].binary,
@@ -193,7 +194,10 @@ export function BinaryTool({
     points: number;
     added: number;
   } | null>(null);
-  const solution = useMemo(() => buildSolution(statement), [statement]);
+  const solution = useMemo(
+    () => (statement ? buildSolution(statement) : null),
+    [statement],
+  );
   const taskKey =
     page.mode === 'SELF_STUDY'
       ? `self-${page.task ?? 'own'}`
@@ -259,7 +263,14 @@ export function BinaryTool({
       </aside>
 
       <section className="card stage">
-        {page.mode === 'DEMO' && (
+        {!solution && (
+          <div className="empty">
+            {page.mode === 'DEMO'
+              ? 'Введи умову ліворуч і натисни «Показати розв’язання», щоб побачити покроковий розбір 👈'
+              : 'Введи число ліворуч і натисни «Розв’язати це число», щоб розв’язати його крок за кроком 👈'}
+          </div>
+        )}
+        {solution && page.mode === 'DEMO' && (
           <Demo
             key={statement}
             solution={solution}
@@ -267,7 +278,7 @@ export function BinaryTool({
             setStep={setStep}
           />
         )}
-        {page.mode === 'SELF_STUDY' && (
+        {solution && page.mode === 'SELF_STUDY' && (
           <SelfStudy
             key={statement}
             solution={solution}
@@ -278,7 +289,7 @@ export function BinaryTool({
             onFinish={finish}
           />
         )}
-        {page.mode === 'FIND_ERROR' && (
+        {solution && page.mode === 'FIND_ERROR' && (
           <FindError
             solution={solution}
             mistake={findTasks[page.task!].mistake}

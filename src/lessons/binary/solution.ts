@@ -25,7 +25,7 @@ export interface Solution {
   sum: number;
 }
 
-export const MAX_DIGITS = 8;
+export const MAX_DIGITS = 16;
 
 export const steps: Step[] = [
   {
